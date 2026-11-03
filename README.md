@@ -229,34 +229,6 @@ To inspect the local database, open `instance/chat_history.sqlite3` with a SQLit
 - The app is read-only with respect to the uploaded data and has no order-system integration.
 - Tool arguments are validated before execution; the LLM does not have arbitrary code-execution permissions.
 
-## Errors and troubleshooting
-
-| Problem | What to check |
-|---|---|
-| `GROQ_API_KEY is missing` | Confirm `.env` is in the project root and contains `GROQ_API_KEY=...`. Restart the Streamlit app after changing the environment configuration. |
-| Groq rejects authentication | Confirm the key is current and copied correctly. Do not share it in support messages or screenshots. |
-| Rate limit or quota message | Check the Groq account's usage and try again when capacity is available. |
-| Tool-calling/model request error | Verify the model in `config.py` is available to the account and supports tool calling. |
-| CSV encoding error | Re-save/export the file as UTF-8 CSV. |
-| Malformed CSV error | Check quoting, separators, and that the file is a valid CSV with a header row. |
-| File rejected for missing data | Review blank cells and columns; the current loader rejects files with more than 40% missing cells overall. |
-| Numeric operation rejected | Check that the requested column contains consistent numeric values. The loader only converts a text column when at least 95% of its non-missing values parse as numeric. |
-| Old chat cannot analyze | Re-upload the CSV associated with that chat. The database stores chat history and a dataset fingerprint, not the original CSV. |
-| Port 8501 is in use | Stop the other Streamlit process or start this app on another port, for example `streamlit run app.py --server.port 8502`. |
-
-## Testing
-
-No test files or test runner configuration are currently included in the project root. The data loader and analysis tools are structured so they can be unit-tested independently; add automated coverage for:
-
-- Valid, empty, malformed, oversized, and high-missingness CSV files.
-- Numeric/date type inference.
-- Every analysis tool and supported filter operator.
-- Invalid tool names, columns, types, and limits.
-- Ambiguous, unsupported, and provider-failure flows.
-- Conversation persistence, clarification updates, and chat deletion.
-
-When tests are added, install the test dependency (for example `pytest`) and document the project-specific test command here.
-
 ## Current limitations and planned work
 
 - The loader accepts a broad range of CSV schemas; it does not require or semantically map fields such as `Sales`, `Product`, or `Status`. Ask about the actual column names shown in the preview.
