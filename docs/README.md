@@ -17,8 +17,6 @@ A small Streamlit application for exploring CSV data with natural-language quest
 - [Agent tools](#agent-tools)
 - [Conversation and data storage](#conversation-and-data-storage)
 - [Privacy and security notes](#privacy-and-security-notes)
-- [Errors and troubleshooting](#errors-and-troubleshooting)
-- [Testing](#testing)
 - [Current limitations and planned work](#current-limitations-and-planned-work)
 
 ## Features
@@ -233,39 +231,6 @@ To inspect the local database, open `data/instance/chat_history.sqlite3` with a 
 - Chat history is stored locally without encryption by this application. Protect the computer and database file accordingly.
 - The app is read-only with respect to the uploaded data and has no order-system integration.
 - Tool arguments are validated before execution; the LLM does not have arbitrary code-execution permissions.
-
-## Errors and troubleshooting
-
-Unsupported-request explanations follow the user's language. If the model returns an explanation in another language, the app substitutes a localized fallback.
-
-| Problem | What to check |
-|---|---|
-| `GROQ_API_KEY is missing` | Confirm `config/.env` contains `GROQ_API_KEY=...`. Restart the Streamlit app after changing the environment configuration. |
-| Groq rejects authentication | Confirm the key is current and copied correctly. Do not share it in support messages or screenshots. |
-| Rate limit or quota message | The interface shows a temporary, user-friendly message; technical details are logged in the developer's terminal. Check the Groq account's usage and try again when capacity is available. |
-| Tool-calling/model request error | Verify the model in `src/config.py` is available to the account and supports tool calling. |
-| CSV encoding error | Re-save/export the file as UTF-8 CSV. |
-| Malformed CSV error | Check quoting, separators, and that the file is a valid CSV with a header row. |
-| File rejected for missing data | Review blank cells and columns; the current loader rejects files with more than 40% missing cells overall. |
-| Numeric operation rejected | Check that the requested column contains consistent numeric values. The loader only converts a text column when at least 95% of its non-missing values parse as numeric. |
-| Old chat cannot analyze | Re-upload the CSV associated with that chat. The database stores chat history and a dataset fingerprint, not the original CSV. |
-| Port 8501 is in use | Stop the other Streamlit process or start this app on another port, for example `streamlit run src/app/app.py --server.port=8502`. |
-
-## Testing
-
-Tests are in `tests/` and use Python's built-in `unittest` runner:
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-Run the evaluation against the included dataset with:
-
-```powershell
-python -m src.evaluation.run_evaluation
-```
-
-Evaluation questions and data are in `data/evaluation/`. Each run writes an Excel workbook, detailed per-question JSON results, and a JSON summary report to `data/evaluation/results/`. Use `--results-json` and `--report-json` to choose custom JSON output paths. The evaluation requires a configured Groq API key and makes model requests.
 
 ## Current limitations and planned work
 
