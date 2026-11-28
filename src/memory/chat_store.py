@@ -18,12 +18,11 @@ from typing import Iterator, Any
 
 import pandas as pd
 
-from helpers import json_safe
+from src.common.helpers import json_safe
 
 
-# Store the database in the project's instance directory.
-BASE_DIR = Path(__file__).resolve().parent
-DB_DIR = BASE_DIR / "instance"
+BASE_DIR = Path(__file__).resolve().parents[2]
+DB_DIR = BASE_DIR / "data" / "instance"
 DB_PATH = DB_DIR / "chat_history.sqlite3"
 
 
@@ -75,6 +74,7 @@ def init_chat_db() -> None:
                 clarification_answer TEXT,
                 table_json TEXT,
                 details_json TEXT,
+                response_time_seconds REAL,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (conversation_id)
                     REFERENCES conversations(id)
@@ -85,6 +85,14 @@ def init_chat_db() -> None:
             ON messages(conversation_id, id);
             """
         )
+        message_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(messages)")
+        }
+        if "response_time_seconds" not in message_columns:
+            connection.execute(
+                "ALTER TABLE messages ADD COLUMN response_time_seconds REAL"
+            )
 
 
 def create_chat(title: str = "New chat") -> str:
@@ -197,9 +205,10 @@ def save_chat_message(chat_id: str, message: dict[str, Any]) -> None:
                 clarification_answer,
                 table_json,
                 details_json,
+                response_time_seconds,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 chat_id,
@@ -210,6 +219,7 @@ def save_chat_message(chat_id: str, message: dict[str, Any]) -> None:
                 message.get("clarification_answer"),
                 table_json,
                 details_json,
+                message.get("response_time_seconds"),
                 now,
             ),
         )
@@ -280,6 +290,7 @@ def load_chat_messages(chat_id: str) -> list[dict[str, Any]]:
                     else None
                 ),
                 "details": json.loads(row["details_json"] or "null"),
+                "response_time_seconds": row["response_time_seconds"],
             }
         )
 

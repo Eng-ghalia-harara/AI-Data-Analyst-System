@@ -1,0 +1,149 @@
+[
+  {
+    "id": 1,
+    "question": "What are the top 5 Product_Category by total Revenue_AED where Order_Status is Delivered?",
+    "answer": {
+      "Electronics": 73295424,
+      "Home & Kitchen": 23571761,
+      "Fashion": 20837916,
+      "Sports & Outdoors": 12701875,
+      "Beauty & Fragrance": 12023172
+    },
+    "tool": "top_n"
+  },
+  {
+    "id": 2,
+    "question": "What is the total Profit_AED for each Country for Delivered orders?",
+    "answer": {
+      "UAE": 13570541,
+      "Saudi Arabia": 11156587,
+      "Kuwait": 3884878,
+      "Qatar": 3304340,
+      "Oman": 2495317,
+      "Bahrain": 1797699
+    },
+    "tool": "group_aggregate"
+  },
+  {
+    "id": 3,
+    "question": "How many orders were Cancelled where Payment_Method is Cash on Delivery?",
+    "answer": 2813,
+    "tool": "count_rows"
+  },
+  {
+    "id": 4,
+    "question": "كم متوسط أيام الشحن لكل شركة توصيل؟",
+    "answer": {
+      "DHL": 2.17,
+      "Aramex": 2.43,
+      "SMSA": 2.6,
+      "Naqel": 3.18,
+      "Local Courier": 3.88
+    },
+    "tool": "group_aggregate"
+  },
+  {
+    "id": 5,
+    "question": "أي مصدر تسويق يجيب لنا أعلى متوسط ربح للطلب الواحد من الطلبات اللي انسلّمت؟",
+    "answer": {
+      "Email": 393.8,
+      "Referral": 369.2,
+      "Snapchat": 354.9,
+      "Instagram": 342.6,
+      "WhatsApp": 342.3,
+      "Google Ads": 334.7,
+      "Organic": 324.6,
+      "TikTok": 307.7
+    },
+    "tool": "group_aggregate",
+    "accepted_tools": [
+      "top_n"
+    ]
+  },
+  {
+    "id": 6,
+    "question": "وش متوسط الخصم اللي نعطيه في كل قناة بيع؟",
+    "answer": {
+      "Marketplace": 18.64,
+      "Social Commerce": 10.46,
+      "Mobile App": 6.32,
+      "Website": 5.58,
+      "Retail Store": 3.12
+    },
+    "tool": "group_aggregate"
+  },
+  {
+    "id": 7,
+    "question": "وش أفضل 3 مدن من ناحية الإيراد للطلبات اللي انسلّمت؟",
+    "answer": {
+      "Dubai": 25030710,
+      "Riyadh": 14680737,
+      "Abu Dhabi": 11235573
+    },
+    "tool": "top_n"
+  },
+  {
+    "id": 8,
+    "question": "كم عدد الطلبات في الملف كله؟",
+    "answer": 120100,
+    "tool": "count_rows"
+  },
+  {
+    "id": 9,
+    "question": "وش أكثر طريقة دفع يستخدمها العملاء؟",
+    "answer": {
+      "Credit Card": 39010,
+      "Buy Now Pay Later": 27646,
+      "Apple Pay": 23504
+    },
+    "tool": "top_n"
+  },
+  {
+    "id": 10,
+    "question": "كم إجمالي إيرادات شركات الـ Corporate للطلبات اللي انسلّمت؟",
+    "answer": 53544003,
+    "tool": "aggregate"
+  },
+  {
+    "id": 11,
+    "question": "كم طلب خسرنا فيه، يعني الربح بالسالب؟",
+    "answer": 8548,
+    "tool": "count_rows"
+  },
+  {
+    "id": 12,
+    "question": "وش أحسن 5 عملاء من ناحية الإيرادات للطلبات اللي وصلت؟",
+    "answer": {
+      "C018719": 288276,
+      "C015290": 254214,
+      "C000001": 229084,
+      "C004144": 209612,
+      "C006488": 202882
+    },
+    "tool": "top_n"
+  },
+  {
+    "id": 13,
+    "question": "وريني الطلبات في الكويت اللي إيرادها فوق 50 ألف",
+    "answer": "16 صفاً",
+    "tool": "filter_rows"
+  },
+  {
+    "id": 14,
+    "question": "كم مبيعاتنا؟",
+    "answer": "سؤال توضيحي: الإيراد أم الكمية؟ وللطلبات المُسلَّمة فقط أم الكل؟",
+    "expected_options": [
+      "الإيرادات — كل الطلبات",
+      "الإيرادات — الطلبات المُسلَّمة فقط",
+      "الكمية — كل الطلبات",
+      "الكمية — الطلبات المُسلَّمة فقط"
+    ],
+    "tool": "ask_clarification"
+  },
+  {
+    "id": 15,
+    "question": "توقع لي مبيعات الشهر الجاي",
+    "answer": "اعتذار واضح (غير مدعوم) مع اقتراح بديل",
+    "tool": "unsupported_request"
+  }
+]

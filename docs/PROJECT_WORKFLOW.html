@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>مسار مشروع محلل البيانات الذكي</title>
+  <style>
+    :root {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --orange: #c2410c;
+      --orange-soft: #fff7ed;
+      --border: #dce4ef;
+      --muted: #536176;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 18px 48px;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 10px 0;
+      font-size: clamp(1.7rem, 4vw, 2.5rem);
+    }
+
+    h2 {
+      font-size: 1.15rem;
+      margin: 0 0 18px;
+    }
+
+    p {
+      line-height: 1.7;
+    }
+
+    .back-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      color: var(--blue);
+    }
+
+    a {
+      color: var(--blue);
+      text-underline-offset: 3px;
+    }
+
+    .intro,
+    .phase,
+    .details,
+    .privacy-note {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 8px 26px rgb(23 32 51 / 5%);
+    }
+
+    .intro,
+    .privacy-note {
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .intro p,
+    .privacy-note p {
+      margin: 0;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin: 16px 0 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend i {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: var(--blue);
+    }
+
+    .legend .external {
+      background: #ea580c;
+    }
+
+    .legend .stored {
+      background: var(--green);
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .phase {
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .phase-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .phase-number {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    .phase-heading h2 {
+      margin: 0;
+    }
+
+    ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .flow-step {
+      display: grid;
+      justify-items: center;
+    }
+
+    .node {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: inherit;
+      background: #fff;
+      text-align: right;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+    }
+
+    .node:hover,
+    .node:focus-visible {
+      border-color: var(--blue);
+      outline: 3px solid rgb(37 99 235 / 14%);
+      transform: translateY(-1px);
+    }
+
+    .node[aria-pressed="true"] {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .node.external-node {
+      border-color: #fed7aa;
+      background: var(--orange-soft);
+    }
+
+    .node.local-node {
+      border-color: #bbf7d0;
+      background: var(--green-soft);
+    }
+
+    .node-number {
+      flex: 0 0 27px;
+      display: grid;
+      place-items: center;
+      width: 27px;
+      height: 27px;
+      border-radius: 9px;
+      background: rgb(37 99 235 / 10%);
+      color: var(--blue);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .external-node .node-number {
+      background: #ffedd5;
+      color: var(--orange);
+    }
+
+    .local-node .node-number {
+      background: #dcfce7;
+      color: var(--green);
+    }
+
+    .node-copy {
+      display: grid;
+      gap: 4px;
+    }
+
+    .node-copy strong {
+      font-size: 0.96rem;
+    }
+
+    .node-copy small {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .connector {
+      height: 29px;
+      color: #94a3b8;
+      font-size: 1.2rem;
+      line-height: 29px;
+    }
+
+    .branches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .branches .node {
+      height: 100%;
+      padding: 10px;
+    }
+
+    .branches .node-copy strong {
+      font-size: 0.85rem;
+    }
+
+    .branches .node-copy small {
+      font-size: 0.76rem;
+    }
+
+    .branch-note {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .details {
+      margin-top: 20px;
+      padding: 20px;
+      border-top: 4px solid var(--blue);
+    }
+
+    .details h2 {
+      margin-bottom: 8px;
+    }
+
+    .details p {
+      margin: 0 0 12px;
+    }
+
+    .source-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .source-list:empty {
+      display: none;
+    }
+
+    .source-list a {
+      direction: ltr;
+      display: inline-block;
+      font-family: Consolas, monospace;
+      font-size: 0.9rem;
+    }
+
+    .privacy-note {
+      margin-top: 20px;
+      border-right: 4px solid var(--green);
+    }
+
+    @media (max-width: 850px) {
+      .flow {
+        grid-template-columns: 1fr;
+      }
+
+      .phase {
+        padding: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <nav class="back-links" aria-label="روابط الوثائق">
+        <a href="PROJECT_PLAN.md">خطة المشروع</a>
+        <a href="README.md">دليل الاستخدام</a>
+      </nav>
+      <h1>مسار مشروع محلل البيانات الذكي</h1>
+      <p>من رفع ملف CSV إلى تنفيذ التحليل وعرض النتيجة وحفظ المحادثة.</p>
+    </header>
+
+    <section class="intro" aria-label="طريقة استخدام المخطط">
+      <p>اضغط على أي خطوة لعرض شرحها والملفات المرتبطة بها. كل الحسابات تُنفّذ محليًا على البيانات؛ يقتصر دور Groq على اختيار أداة التحليل المناسبة.</p>
+    </section>
+
+    <div class="legend" aria-label="مفتاح الألوان">
+      <span><i></i> معالجة محلية داخل التطبيق</span>
+      <span><i class="external"></i> طلب خارجي إلى Groq</span>
+      <span><i class="stored"></i> حفظ محلي</span>
+    </div>
+
+    <section class="flow" aria-label="مراحل تدفق المشروع">
+      <article class="phase">
+        <div class="phase-heading">
+          <span class="phase-number">١</span>
+          <h2>إدخال البيانات</h2>
+        </div>
+        <ol>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="upload" aria-pressed="false">
+              <span class="node-number">01</span>
+              <span class="node-copy"><strong>رفع ملف CSV</strong><small>يختار المستخدم ملف البيانات.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="validate-data" aria-pressed="false">
+              <span class="node-number">02</span>
+              <span class="node-copy"><strong>التحقق والقراءة</strong><small>فحص البنية والعناوين والجودة وأنواع الأعمدة.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node local-node" type="button" data-step="preview" aria-pressed="false">
+              <span class="node-number">03</span>
+              <span class="node-copy"><strong>معاينة البيانات</strong><small>عرض عينة وملخص الجودة؛ يبقى DataFrame في الذاكرة.</small></span>
+            </button>
+          </li>
+        </ol>
+      </article>
+
+      <article class="phase">
+        <div class="phase-heading">
+          <span class="phase-number">٢</span>
+          <h2>فهم السؤال وتنفيذه</h2>
+        </div>
+        <ol>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="question" aria-pressed="false">
+              <span class="node-number">04</span>
+              <span class="node-copy"><strong>طرح السؤال</strong><small>سؤال جديد أو إجابة مرتبطة بتوضيح سابق.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="context" aria-pressed="false">
+              <span class="node-number">05</span>
+              <span class="node-copy"><strong>تجهيز السياق</strong><small>التحقق من السؤال وتجهيز مخطط البيانات وسياق محدود.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node external-node" type="button" data-step="llm" aria-pressed="false">
+              <span class="node-number">06</span>
+              <span class="node-copy"><strong>اختيار الأداة عبر Groq</strong><small>يرجع النموذج اسم أداة مسموحة ومعاملاتها.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <div class="branches">
+              <button class="node" type="button" data-step="alternate" aria-pressed="false">
+                <span class="node-number">↩</span>
+                <span class="node-copy"><strong>توضيح أو رفض</strong><small>إجابة للمستخدم بدل تنفيذ حساب.</small></span>
+              </button>
+              <button class="node" type="button" data-step="tool-validation" aria-pressed="false">
+                <span class="node-number">07</span>
+                <span class="node-copy"><strong>التحقق من الأداة</strong><small>فحص الأعمدة والمرشحات والمعاملات.</small></span>
+              </button>
+            </div>
+            <p class="branch-note">طلب غير مدعوم أو خطأ خدمة: إيقاف آمن. أداة صالحة: متابعة التحليل.</p>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node local-node" type="button" data-step="execute" aria-pressed="false">
+              <span class="node-number">08</span>
+              <span class="node-copy"><strong>حساب محلي في Pandas</strong><small>تنفيذ عملية قراءة مسموحة على DataFrame.</small></span>
+            </button>
+          </li>
+        </ol>
+      </article>
+
+      <article class="phase">
+        <div class="phase-heading">
+          <span class="phase-number">٣</span>
+          <h2>عرض النتيجة وحفظها</h2>
+        </div>
+        <ol>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="present" aria-pressed="false">
+              <span class="node-number">09</span>
+              <span class="node-copy"><strong>تنسيق النتيجة</strong><small>صياغة بلغة السؤال وجدول، ورسم عند ملاءمته.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node local-node" type="button" data-step="persist" aria-pressed="false">
+              <span class="node-number">10</span>
+              <span class="node-copy"><strong>حفظ المحادثة</strong><small>حفظ محلي في SQLite؛ دون حفظ محتوى CSV.</small></span>
+            </button>
+            <div class="connector" aria-hidden="true">↓</div>
+          </li>
+          <li class="flow-step">
+            <button class="node" type="button" data-step="export" aria-pressed="false">
+              <span class="node-number">11</span>
+              <span class="node-copy"><strong>تصدير اختياري</strong><small>تنزيل تقرير المحادثة بصيغة Excel.</small></span>
+            </button>
+          </li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="details" aria-live="polite" aria-atomic="true">
+      <h2 id="detail-title">تفاصيل الخطوة</h2>
+      <p id="detail-text">اختر خطوة من المخطط لعرض تفاصيلها.</p>
+      <ul class="source-list" id="source-list" aria-label="ملفات المصدر المرتبطة"></ul>
+    </section>
+
+    <aside class="privacy-note">
+      <p><strong>ملاحظة الخصوصية:</strong> يُرسل إلى Groq السؤال وسياق محدود يتضمن معلومات الأعمدة وعينات صغيرة؛ لا يُرسل الملف كاملًا. الحسابات تُنفّذ محليًا، وتُحفظ المحادثة محليًا في SQLite.</p>
+    </aside>
+  </main>
+
+  <script>
+    const stepDetails = {
+      upload: {
+        title: "رفع ملف CSV",
+        text: "تبدأ الجلسة عندما يرفع المستخدم ملف CSV من واجهة Streamlit.",
+        sources: [["واجهة التطبيق", "../src/app/app.py"]]
+      },
+      "validate-data": {
+        title: "التحقق وقراءة الملف",
+        text: "يفحص المحمّل بنية CSV والعناوين والصفوف والأعمدة ذات المعنى والقيم المفقودة، ثم يحاول استنتاج أنواع الأعمدة المناسبة.",
+        sources: [["محمّل البيانات", "../src/tools/data_loader.py"], ["واجهة التطبيق", "../src/app/app.py"]]
+      },
+      preview: {
+        title: "المعاينة والذاكرة",
+        text: "تعرض الواجهة المعاينة ومؤشرات الجودة. يُحتفظ بـ DataFrame في حالة Streamlit خلال الجلسة ولا يُحفظ محتوى CSV في قاعدة المحادثات.",
+        sources: [["واجهة التطبيق", "../src/app/app.py"], ["مخزن المحادثة", "../src/memory/chat_store.py"]]
+      },
+      question: {
+        title: "السؤال وسياق التوضيح",
+        text: "إذا كان السؤال إجابة قصيرة لتوضيح معلّق، يُربط بالسؤال الأصلي. السؤال المستقل لا يرث توضيحًا سابقًا.",
+        sources: [["معالجة التوضيح", "../src/app/clarification.py"], ["واجهة التطبيق", "../src/app/app.py"]]
+      },
+      context: {
+        title: "التحقق وتجهيز السياق",
+        text: "يتحقق الوكيل من صياغة السؤال، ثم يجهّز معلومات محدودة عن المخطط وعينات الأعمدة والسياق الحديث اللازم لاختيار الأداة.",
+        sources: [["تنسيق الوكيل", "../src/agents/agent.py"], ["تعليمات النموذج", "../src/prompts/prompts.py"]]
+      },
+      llm: {
+        title: "اختيار أداة التحليل",
+        text: "يستخدم التطبيق Groq عبر واجهة متوافقة مع OpenAI لاختيار أداة مسموحة ومعاملاتها. لا يحسب النموذج النتائج ولا ينفذ كودًا.",
+        sources: [["عميل النموذج", "../src/agents/llm.py"], ["تعريف الأدوات", "../src/tools/tool_calling.py"], ["تعليمات النموذج", "../src/prompts/prompts.py"]]
+      },
+      alternate: {
+        title: "التوضيح أو الطلب غير المدعوم",
+        text: "إذا احتاج السؤال توضيحًا، يعرض التطبيق خيارات ويربط الرد بها. إذا كان الطلب خارج النطاق أو تعذر استخدام الخدمة، يعرض رسالة مناسبة ولا يختلق نتيجة.",
+        sources: [["تنسيق الوكيل", "../src/agents/agent.py"], ["إدارة التوضيح", "../src/app/clarification.py"]]
+      },
+      "tool-validation": {
+        title: "التحقق من الأداة ومعاملاتها",
+        text: "يتحقق Python من اسم الأداة والأعمدة وأنواع البيانات والمرشحات والحدود قبل السماح بالتنفيذ. يمكن إعادة محاولة استدعاء غير صالح مرة واحدة.",
+        sources: [["التحقق", "../src/tools/validation.py"], ["تنسيق الوكيل", "../src/agents/agent.py"]]
+      },
+      execute: {
+        title: "الحساب المحلي",
+        text: "تُنفّذ أداة القراءة المعتمدة باستخدام Pandas على DataFrame الموجود في الذاكرة.",
+        sources: [["عمليات التحليل", "../src/tools/analysis_tools.py"]]
+      },
+      present: {
+        title: "تنسيق وعرض النتيجة",
+        text: "تُبنى الرسالة من نتيجة الحساب الفعلية وبلغة السؤال، ثم تعرض الواجهة جدولًا ورسمًا بيانيًا عندما تكون النتيجة مناسبة.",
+        sources: [["تنسيق النتائج", "../src/agents/agent.py"], ["عرض المخططات", "../src/app/chart_renderer.py"], ["واجهة التطبيق", "../src/app/app.py"]]
+      },
+      persist: {
+        title: "حفظ المحادثة",
+        text: "تُحفظ رسائل المحادثة وتفاصيل التحليل في SQLite محليًا. لا تُحفظ بيانات CSV نفسها في قاعدة المحادثات.",
+        sources: [["مخزن المحادثة", "../src/memory/chat_store.py"]]
+      },
+      export: {
+        title: "تقرير Excel اختياري",
+        text: "يمكن تنزيل تقرير المحادثة متضمنًا الأسئلة والردود والجداول المتاحة، وبعض المخططات المدعومة.",
+        sources: [["واجهة التطبيق وتصدير التقرير", "../src/app/app.py"]]
+      }
+    };
+
+    const buttons = Array.from(document.querySelectorAll("[data-step]"));
+    const title = document.getElementById("detail-title");
+    const text = document.getElementById("detail-text");
+    const sourceList = document.getElementById("source-list");
+
+    function selectStep(button) {
+      const step = stepDetails[button.dataset.step];
+      buttons.forEach((item) => {
+        const selected = item === button;
+        item.setAttribute("aria-pressed", String(selected));
+      });
+
+      title.textContent = step.title;
+      text.textContent = step.text;
+      sourceList.replaceChildren();
+
+      step.sources.forEach(([label, href]) => {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = href;
+        link.textContent = label;
+        item.appendChild(link);
+        sourceList.appendChild(item);
+      });
+    }
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => selectStep(button));
+    });
+
+    selectStep(buttons[0]);
+  </script>
+</body>
+</html>

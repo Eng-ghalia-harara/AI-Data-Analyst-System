@@ -7,9 +7,9 @@ from typing import Any
 
 import pandas as pd
 
-from errors import ToolCallError
-from llm import ask_llm_with_tools
-from prompts import SYSTEM_PROMPT, build_agent_prompt
+from src.agents.llm import ask_llm_with_tools
+from src.common.errors import ToolCallError
+from src.prompts.prompts import SYSTEM_PROMPT, build_agent_prompt
 
 
 # Purpose: Describe the allowed structure of a filter for the LLM tool schema.
@@ -26,10 +26,6 @@ def _filter_schema() -> dict[str, Any]:
                 },
                 "value": {
                     "description": "Value to compare; use a list for 'in' and a two-value list for 'between'.",
-                    "oneOf": [
-                        {"type": "string"}, {"type": "number"}, {"type": "integer"},
-                        {"type": "boolean"}, {"type": "array", "items": {}},
-                    ],
                 },
             },
             "required": ["column", "operator", "value"],

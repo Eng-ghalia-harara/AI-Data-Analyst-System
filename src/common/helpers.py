@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import math
+import numbers
 from datetime import date, datetime
 from typing import Any
 
@@ -14,6 +16,92 @@ MAX_QUESTION_LENGTH = 500
 MAX_FILTERS = 10
 MAX_ROWS_TO_DISPLAY = 100
 MAX_TOP_N = 50
+
+CURRENCY_CODES = {
+    "AED", "AUD", "BHD", "CAD", "CHF", "CNY", "EGP", "EUR", "GBP",
+    "INR", "JOD", "JPY", "KWD", "OMR", "PKR", "QAR", "SAR", "USD",
+}
+
+
+def _currency_suffix(column_name: str | None) -> str | None:
+    if not column_name or "_" not in column_name:
+        return None
+    suffix = column_name.rsplit("_", 1)[-1].upper()
+    return suffix if suffix in CURRENCY_CODES else None
+
+
+def format_number(
+    value: Any,
+    *,
+    compact: bool = False,
+    column_name: str | None = None,
+    integer_column: bool = False,
+    percentage: bool = False,
+) -> str:
+    """Format a number for display without changing its stored value."""
+    if isinstance(value, (bool, np.bool_)):
+        return str(value)
+    if value is None:
+        return "NaN"
+    try:
+        missing = pd.isna(value)
+        if isinstance(missing, (bool, np.bool_)) and missing:
+            return "NaN"
+    except (TypeError, ValueError):
+        pass
+    if not isinstance(value, numbers.Number):
+        return str(value)
+
+    number = float(value)
+    if not math.isfinite(number):
+        return str(value)
+    if percentage:
+        return f"{number:,.1f}%"
+
+    if compact:
+        magnitude = abs(number)
+        if magnitude >= 1_000_000:
+            formatted = f"{number / 1_000_000:.2f}".rstrip("0").rstrip(".") + "M"
+        elif magnitude >= 10_000:
+            formatted = f"{number / 1_000:.2f}".rstrip("0").rstrip(".") + "K"
+        elif isinstance(value, numbers.Integral) or number.is_integer():
+            formatted = f"{number:,.0f}"
+        else:
+            formatted = f"{number:,.2f}".rstrip("0").rstrip(".")
+
+        currency = _currency_suffix(column_name)
+        return f"{formatted} {currency}" if currency else formatted
+
+    if integer_column or isinstance(value, numbers.Integral):
+        return f"{int(value):,}"
+    if abs(number) >= 1_000:
+        return f"{number:,.0f}"
+    return f"{number:,.2f}"
+
+
+def format_dataframe_for_display(df: pd.DataFrame) -> pd.io.formats.style.Styler:
+    """Return a display-formatted Styler while preserving the original DataFrame."""
+    formatters = {}
+    for column in df.columns:
+        series = df[column]
+        if not pd.api.types.is_numeric_dtype(series.dtype):
+            continue
+        if pd.api.types.is_bool_dtype(series.dtype):
+            continue
+
+        column_name = str(column).casefold()
+        percentage = (
+            "%" in column_name
+            or column_name.endswith(("_pct", "_percent", "_percentage"))
+        )
+        integer_column = pd.api.types.is_integer_dtype(series.dtype)
+        formatters[column] = lambda value, percentage=percentage, integer_column=integer_column: format_number(
+            value,
+            percentage=percentage,
+            integer_column=integer_column,
+        )
+
+    return df.style.format(formatter=formatters, na_rep="NaN")
 
 
 # Purpose: Classify a column as numeric, date, text/category, boolean, or another type.

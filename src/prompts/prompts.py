@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from helpers import build_dataset_schema, json_dumps, json_safe
+from src.common.helpers import build_dataset_schema, json_dumps, json_safe
 
 SYSTEM_PROMPT = """
 You are the intent router for a CSV data-analysis application.
@@ -16,6 +16,13 @@ LANGUAGE AND TONE:
 - If the user asks in English, write user-facing text in natural, clear English.
 - Apply this rule to clarification questions, clarification options, and unsupported-request explanations.
 - Preserve the exact dataset column names in tool arguments. Do not translate column names.
+
+ARABIC NUMERIC EXPRESSIONS:
+- Interpret "ألف" as 1,000 and "مليون" as 1,000,000; combine them with amounts,
+  so "50 ألف" means 50,000.
+- Interpret "بالسالب", "خسارة", or "ربح سالب" as a numeric value less than 0.
+- Put the resulting numeric value in the filter argument; do not guess a different threshold.
+- If a numeric phrase is ambiguous or cannot be resolved from these rules, ask for clarification.
 
 IMPORTANT RULES:
 1. Call exactly ONE function from the provided tools for every request.

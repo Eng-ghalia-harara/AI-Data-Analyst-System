@@ -2,7 +2,7 @@
 
 A small Streamlit application for exploring CSV data with natural-language questions. Upload a CSV, ask a question, and get a result calculated with a bounded set of Pandas operations. The LLM routes the question to an approved tool; it does not generate or execute Python code.
 
-> **Current implementation note:** This README describes the code as it exists today. `PROJECT_PLAN.md` describes the intended product and build plan, so some policies differ from the current implementation. The current loader requires at least 30 data rows and at least 4 meaningful columns. See [Current limitations and planned work](#current-limitations-and-planned-work) for the remaining differences.
+> **Current implementation note:** This README covers setup and usage. `PROJECT_PLAN.md` summarizes the current workflow and roadmap. The loader requires at least 30 data rows and at least 4 meaningful columns. See [Current limitations and planned work](#current-limitations-and-planned-work) for remaining constraints.
 
 ## Contents
 
@@ -30,6 +30,7 @@ A small Streamlit application for exploring CSV data with natural-language quest
 - Input and tool-argument validation before Pandas operations run.
 - Clarification and unsupported-request responses.
 - Result tables and Plotly bar charts for suitable grouped results.
+- Downloadable Excel reports for conversations, including answers, result tables, and charts for supported grouped results.
 - SQLite-backed conversation history with create, select, and delete controls.
 
 ## How it works
@@ -58,26 +59,25 @@ App formats the answer, displays a table/chart, and saves chat messages
 
 The LLM is the decision-making component, not the whole agent. The agent orchestration validates the model's proposed tool call, executes an approved operation, and formats a response based on the actual result. The model is instructed not to calculate numbers or produce executable code.
 
+For a step-by-step visual walkthrough, open the [interactive end-to-end workflow](PROJECT_WORKFLOW.html).
+
 ## Architecture and project files
 
 | File | Responsibility |
 |---|---|
-| `app.py` | Streamlit page, CSV upload, dataset overview, chat display, clarification flow, and chat management. |
-| `agent.py` | Agent orchestration: question validation, tool decision, argument validation, execution, response formatting, and error handling. |
-| `tool_calling.py` | Defines the model-visible function schemas and parses the LLM's single tool decision. |
-| `llm.py` | Creates the OpenAI-compatible client configured for Groq and sends requests to the model. |
-| `config.py` | Model name and provider base URL. |
-| `prompts.py` | System instructions and compact prompt context, including schema and recent conversation. |
-| `validation.py` | Checks question length, tool arguments, column names, types, filters, and operation limits. |
-| `analysis_tools.py` | Approved deterministic, read-only Pandas operations. |
-| `data_loader.py` | Parses uploaded CSV bytes, validates file structure and quality limits, infers types, and builds schema summaries. |
-| `helpers.py` | Shared type, serialization, schema-context, and display-limit helpers. |
-| `chart_renderer.py` | Renders Plotly charts for supported grouped analysis results. |
-| `chat_store.py` | SQLite persistence for conversations and messages. |
-| `errors.py` | Application-specific exception types. |
+| `src/app/app.py` | Streamlit page, CSV upload, dataset overview, chat display, clarification flow, and chat management. |
+| `src/agents/` | Agent orchestration and the Groq-compatible LLM client. |
+| `src/tools/` | Approved analysis operations, tool-call parsing, validation, and CSV loading. |
+| `src/memory/` | SQLite persistence for conversations and messages. |
+| `src/prompts/` | System instructions and compact prompt context, including schema and recent conversation. |
+| `src/common/` | Shared helpers and application-specific exceptions. |
+| `src/app/chart_renderer.py` | Renders Plotly charts for supported grouped analysis results. |
+| `src/evaluation/run_evaluation.py` | Runs the evaluation dataset/questions and writes Excel reports. |
+| `src/config.py` | Model name and provider base URL. |
+| `config/` | Local `.env`, its example template, and retained Streamlit settings. |
+| `data/evaluation/` | Evaluation questions and dataset; generated Excel reports are in `results/`. |
+| `data/instance/chat_history.sqlite3` | Local database for chat records, created at runtime when absent. |
 | `requirements.txt` | Python package dependencies. |
-| `.streamlit/config.toml` | Streamlit configuration. |
-| `instance/chat_history.sqlite3` | Created at runtime; local database for chat records. |
 
 ## Requirements
 
@@ -124,15 +124,15 @@ python -m pip install -r requirements.txt
 
 ### Configure the Groq API key
 
-Create or edit a `.env` file in the project root. Add your own key locally:
+Create or edit `config/.env`. Add your own key locally:
 
 ```dotenv
 GROQ_API_KEY=your_groq_api_key_here
 ```
 
-Do not paste a real key into this README, source files, screenshots, or version control. Keep `.env` out of any public repository. The app reads the key when it first needs to call the provider.
+Do not paste a real key into this README, source files, screenshots, or version control. Keep `config/.env` out of any public repository. The app reads the key when it first needs to call the provider.
 
-The current model and API base URL are set in `config.py`:
+The current model and API base URL are set in `src/config.py`:
 
 ```python
 model_name = "openai/gpt-oss-120b"
@@ -146,16 +146,16 @@ The configured model must support tool calling through the provider's OpenAI-com
 From the project root with the virtual environment active:
 
 ```powershell
-streamlit run app.py
+streamlit run src/app/app.py --server.maxUploadSize=100 --theme.base=dark --theme.primaryColor=#F97316 --theme.backgroundColor=#0B1220 --theme.secondaryBackgroundColor=#111C30 --theme.textColor=#F8FAFC
 ```
 
 Or call Streamlit through the virtual environment explicitly:
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m streamlit run src/app/app.py --server.maxUploadSize=100 --theme.base=dark --theme.primaryColor=#F97316 --theme.backgroundColor=#0B1220 --theme.secondaryBackgroundColor=#111C30 --theme.textColor=#F8FAFC
 ```
 
-Streamlit prints a local URL (usually `http://localhost:8501`). Open it in a browser. Stop the local server with `Ctrl+C` in the terminal where it is running.
+The original Streamlit settings are retained in `config/config.toml`; Streamlit only auto-loads `.streamlit/config.toml` beside the app or working directory, so the launch commands pass those settings explicitly. Streamlit prints a local URL (usually `http://localhost:8501`). Open it in a browser. Stop the local server with `Ctrl+C` in the terminal where it is running.
 
 ## Use the app
 
@@ -167,10 +167,14 @@ Streamlit prints a local URL (usually `http://localhost:8501`). Open it in a bro
    - `What is the average of Revenue?`
    - `Show the top 5 Products by total Sales.`
    - `Show records where Status is Delivered.`
-5. If the question is ambiguous, choose one of the suggested clarifications or type a clarification.
+5. If the question is ambiguous, choose one of the suggested clarifications or type a short clarification. A separately phrased question is treated as a new request rather than being attached to the pending clarification.
 6. Review the answer and supporting table. Grouped results may also include a chart.
 
 Column names in questions should correspond to columns in the uploaded file. Numeric operations require a column that has been parsed as numeric.
+
+## Conversation report export
+
+When a conversation has at least one user message followed by an assistant response, the app offers **Download chat report (Excel)**. The workbook contains the dataset name, each question and response, and available result tables. Grouped results may also include a chart. The report is built in memory and downloaded as `chat_report.xlsx`; it does not replace or alter the saved conversation.
 
 ## CSV data handling
 
@@ -184,6 +188,7 @@ The current loader accepts CSV files with flexible column names; it does not req
 - Columns that do not meet the meaningful-column rule are reported in a warning and do not count toward the minimum.
 - Empty files, unreadable CSVs, malformed CSV structures, unsupported encodings, blank headers, duplicate headers, or files with no columns are rejected.
 - More than **40% missing cells overall** causes the file to be rejected.
+- There is no maximum row-count limit.
 - A column with more than **40% missing values** produces a warning.
 - Common missing-value strings such as `N/A`, `null`, `None`, and `-` are recognized.
 - Text columns are converted to numeric or datetime when at least **95%** of non-missing values parse successfully.
@@ -213,60 +218,63 @@ Supported filters include equality/inequality, numeric or date comparisons, `in`
 The app uses two kinds of state:
 
 1. **Uploaded dataset:** The CSV is parsed into a Pandas DataFrame and held in Streamlit session state for analysis. The app records the filename and a SHA-256 fingerprint in the chat metadata so the conversation can be associated with the same upload. The original CSV file contents are not written to the SQLite chat database.
-2. **Conversation history:** `chat_store.py` creates `instance/chat_history.sqlite3` and saves conversation metadata and messages. User questions, assistant responses, clarification options/answers, result tables, and analysis details may be persisted in this database. The sidebar lists saved chats and lets the user delete the selected chat.
+2. **Conversation history:** `src/memory/chat_store.py` creates `data/instance/chat_history.sqlite3` and saves conversation metadata and messages. User questions, assistant responses, clarification options/answers, result tables, and analysis details may be persisted in this database. The sidebar lists saved chats and lets the user delete the selected chat.
 
 After the Streamlit session ends, a previous conversation can still be viewed from SQLite, but its dataset is not stored there. Upload the associated CSV again to continue analyzing that conversation. Deleting a chat through the app also deletes its messages.
 
-To inspect the local database, open `instance/chat_history.sqlite3` with a SQLite browser such as DB Browser for SQLite. The main tables are `conversations` and `messages`.
+To inspect the local database, open `data/instance/chat_history.sqlite3` with a SQLite browser such as DB Browser for SQLite. The main tables are `conversations` and `messages`.
 
 ## Privacy and security notes
 
 - The CSV is processed locally for validation and calculations.
 - The full CSV is not included in the LLM prompt. The prompt contains the question, schema metadata, and up to three non-missing sample values per column. Recent chat context is bounded to three completed turns and may include short result previews.
 - Because sample values and questions are sent to Groq for tool selection, avoid uploading sensitive or regulated data unless you have approval to use the provider for that data.
-- API keys belong in `.env`, not in source code or README content.
+- API keys belong in `config/.env`, not in source code or README content.
 - Chat history is stored locally without encryption by this application. Protect the computer and database file accordingly.
 - The app is read-only with respect to the uploaded data and has no order-system integration.
 - Tool arguments are validated before execution; the LLM does not have arbitrary code-execution permissions.
 
 ## Errors and troubleshooting
 
+Unsupported-request explanations follow the user's language. If the model returns an explanation in another language, the app substitutes a localized fallback.
+
 | Problem | What to check |
 |---|---|
-| `GROQ_API_KEY is missing` | Confirm `.env` is in the project root and contains `GROQ_API_KEY=...`. Restart the Streamlit app after changing the environment configuration. |
+| `GROQ_API_KEY is missing` | Confirm `config/.env` contains `GROQ_API_KEY=...`. Restart the Streamlit app after changing the environment configuration. |
 | Groq rejects authentication | Confirm the key is current and copied correctly. Do not share it in support messages or screenshots. |
-| Rate limit or quota message | Check the Groq account's usage and try again when capacity is available. |
-| Tool-calling/model request error | Verify the model in `config.py` is available to the account and supports tool calling. |
+| Rate limit or quota message | The interface shows a temporary, user-friendly message; technical details are logged in the developer's terminal. Check the Groq account's usage and try again when capacity is available. |
+| Tool-calling/model request error | Verify the model in `src/config.py` is available to the account and supports tool calling. |
 | CSV encoding error | Re-save/export the file as UTF-8 CSV. |
 | Malformed CSV error | Check quoting, separators, and that the file is a valid CSV with a header row. |
 | File rejected for missing data | Review blank cells and columns; the current loader rejects files with more than 40% missing cells overall. |
 | Numeric operation rejected | Check that the requested column contains consistent numeric values. The loader only converts a text column when at least 95% of its non-missing values parse as numeric. |
 | Old chat cannot analyze | Re-upload the CSV associated with that chat. The database stores chat history and a dataset fingerprint, not the original CSV. |
-| Port 8501 is in use | Stop the other Streamlit process or start this app on another port, for example `streamlit run app.py --server.port 8502`. |
+| Port 8501 is in use | Stop the other Streamlit process or start this app on another port, for example `streamlit run src/app/app.py --server.port=8502`. |
 
 ## Testing
 
-No test files or test runner configuration are currently included in the project root. The data loader and analysis tools are structured so they can be unit-tested independently; add automated coverage for:
+Tests are in `tests/` and use Python's built-in `unittest` runner:
 
-- Valid, empty, malformed, oversized, and high-missingness CSV files.
-- Numeric/date type inference.
-- Every analysis tool and supported filter operator.
-- Invalid tool names, columns, types, and limits.
-- Ambiguous, unsupported, and provider-failure flows.
-- Conversation persistence, clarification updates, and chat deletion.
+```powershell
+python -m unittest discover -s tests -v
+```
 
-When tests are added, install the test dependency (for example `pytest`) and document the project-specific test command here.
+Run the evaluation against the included dataset with:
+
+```powershell
+python -m src.evaluation.run_evaluation
+```
+
+Evaluation questions and data are in `data/evaluation/`. Each run writes an Excel workbook, detailed per-question JSON results, and a JSON summary report to `data/evaluation/results/`. Use `--results-json` and `--report-json` to choose custom JSON output paths. The evaluation requires a configured Groq API key and makes model requests.
 
 ## Current limitations and planned work
 
 - The loader accepts a broad range of CSV schemas; it does not require or semantically map fields such as `Sales`, `Product`, or `Status`. Ask about the actual column names shown in the preview.
-- **Upload limits differ from the plan:** Streamlit caps uploads at 100 MB and the loader allows up to 100 MiB; the code does not enforce a maximum row count. `PROJECT_PLAN.md` proposes a 10 MB maximum and a 10,000-row maximum.
-- **History behavior differs from the plan:** the current app persists chat history in a local SQLite database; the plan's MVP assumes no persistent history by default. Uploaded CSV bytes are not stored in that database.
-- The project has no sample CSV, automated tests, or pinned dependency versions in the current root files.
+- The project has no pinned dependency versions.
 - The SQLite database is local persistence, not a hosted or multi-user database.
 - Results are limited to supported operations and the data present in the uploaded CSV. The app does not predict outcomes, retrieve external facts, or modify business records.
 
-The row and meaningful-column minimums are implemented. The remaining work to align implementation with the plan is to decide whether to change the file-size and maximum-row limits, decide whether SQLite chat persistence belongs in the MVP, and add automated tests for the agreed contract before extending the agent's tool set.
+The row and meaningful-column minimums are implemented, and the project has automated unit and Streamlit interface tests. Remaining product decisions include whether to change the file-size and maximum-row limits, and whether local SQLite chat persistence belongs in the MVP, before extending the agent's tool set.
 
 ## Documentation
 

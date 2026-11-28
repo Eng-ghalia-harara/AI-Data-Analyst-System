@@ -4,16 +4,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from errors import LLMConfigurationError, LLMRequestError
+from src.common.errors import (
+    LLMConfigurationError,
+    LLMRateLimitError,
+    LLMRequestError,
+    LLMRequestRejected,
+)
+from src.config import base_url, model_name
 
-try:
-    from config import base_url, model_name
-except ImportError:
-    # Fallback for tests and for a project where config.py has not been created yet.
-    base_url = "https://api.groq.com/openai/v1"
-    model_name = "openai/gpt-oss-120b"
-
-_ENV_PATH = Path(__file__).resolve().parent / ".env"
+_ENV_PATH = Path(__file__).resolve().parents[2] / "config" / ".env"
 _CLIENT = None
 
 
@@ -49,14 +48,25 @@ def _request_error_message(exc: Exception) -> str:
     if error_type in {"APIConnectionError", "APITimeoutError", "TimeoutError"}:
         return "Could not connect to Groq. Check your internet connection and try again."
     if error_type == "BadRequestError":
-        return (
-            "Groq rejected the request. Check that the configured model supports tool calling "
-            "and that the tool schemas are valid."
-        )
+        detail = getattr(exc, "message", None)
+        if not isinstance(detail, str) or not detail.strip():
+            detail = str(exc)
+        return f"Groq rejected the request. Provider details: {detail}"
     status_code = getattr(exc, "status_code", None)
     if status_code is not None:
         return f"Groq returned an API error (HTTP {status_code})."
     return "The LLM request failed. Check the model configuration and provider status."
+
+
+def _request_error(exc: Exception) -> LLMRequestError:
+    error_type = exc.__class__.__name__
+    if error_type == "RateLimitError":
+        error_class = LLMRateLimitError
+    elif error_type == "BadRequestError":
+        error_class = LLMRequestRejected
+    else:
+        error_class = LLMRequestError
+    return error_class(_request_error_message(exc))
 
 
 def ask_llm(system_prompt: str, user_prompt: str) -> str:
@@ -74,7 +84,7 @@ def ask_llm(system_prompt: str, user_prompt: str) -> str:
     except (LLMConfigurationError, LLMRequestError):
         raise
     except Exception as exc:
-        raise LLMRequestError(_request_error_message(exc)) from exc
+        raise _request_error(exc) from exc
 
 
 def ask_llm_with_tools(system_prompt: str, user_prompt: str, tools: list[dict]):
@@ -93,4 +103,4 @@ def ask_llm_with_tools(system_prompt: str, user_prompt: str, tools: list[dict]):
     except (LLMConfigurationError, LLMRequestError):
         raise
     except Exception as exc:
-        raise LLMRequestError(_request_error_message(exc)) from exc
+        raise _request_error(exc) from exc

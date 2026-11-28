@@ -1,6 +1,9 @@
 .env
 .env.*
 !.env.example
+config/.env
+config/.env.*
+!config/.env.example
 
 .venv/
 venv/
@@ -8,6 +11,8 @@ __pycache__/
 *.py[cod]
 
 instance/
+data/instance/
+data/evaluation/results/
 *.sqlite3
 *.sqlite
 

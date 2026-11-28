@@ -1,7 +1,18 @@
 
 # AI Data Analyst System — Project Plan
 
-> **Document status:** This is the intended product specification and build plan, not a complete description of the current implementation. For implemented behavior and current setup instructions, see `README.md`. In particular, the current loader requires 30 rows and 4 meaningful columns, while its file-size and maximum-row limits differ from the proposal below; the current app also stores conversation history in local SQLite although persistence is not part of the MVP plan.
+> **Document status:** This document describes the product direction, current workflow, and roadmap. See `README.md` for setup and usage details.
+
+### Current implementation snapshot — 2026-11-21
+
+- The app accepts CSV uploads. Streamlit allows up to 100 MB and the loader allows up to 100 MiB; files need at least 30 data rows and 4 meaningful columns, files with more than 40% missing cells overall are rejected, and there is no maximum row-count check.
+- The Groq-backed agent selects from approved tools; Python validates tool arguments and performs the data calculations. Clarification choices are presented as clickable buttons and replies stay linked to their pending question; a separately phrased question starts an independent request.
+- Uploaded data remains in Streamlit session memory and is not stored in the chat database. Chat history is persisted locally in `data/instance/chat_history.sqlite3`.
+- Users can download an Excel report for a conversation. The separate evaluation runner reads the questions and dataset in `data/evaluation/` and writes reports to `data/evaluation/results/`.
+- Provider rate-limit details are logged for developers, while the interface displays a user-friendly message.
+- Automated tests live in `tests/` and run with `python -m unittest discover -s tests -v`; the suite includes Streamlit `AppTest` coverage.
+
+The snapshot records operational behavior and current product decisions. The sections below describe the product requirements, implemented workflow, and future enhancements.
 
 ## 1. Project Overview
 
@@ -48,7 +59,7 @@ Upload a supported dataset, ask a question in plain language, and receive a clea
 ### Included in the MVP
 - Upload one dataset per analysis session.
 - Initial support for CSV files.
-- Configurable file-size and row-count limits.
+- CSV uploads subject to the current file-size and data-quality limits.
 - Flexible column names and dataset schemas.
 - Dataset preview, column summaries, inferred types, and validation warnings.
 - Natural-language questions about the uploaded data.
@@ -56,7 +67,7 @@ Upload a supported dataset, ask a question in plain language, and receive a clea
 - Concise textual answers and result tables.
 - Optional charts for suitable grouped results, after core functionality is reliable.
 - Clarification prompts and actionable error messages.
-- Session-scoped processing, with no persistent storage by default.
+- Local SQLite persistence for conversation history; uploaded CSV contents remain in session memory and are not saved to the chat database.
 
 ### Excluded from the MVP
 - Editing, deleting, or writing back to the uploaded data or external systems.
@@ -65,7 +76,7 @@ Upload a supported dataset, ask a question in plain language, and receive a clea
 - Connecting directly to external business platforms or databases.
 - Fetching external information to supplement the uploaded dataset.
 - Forecasting, causal claims, or business recommendations that require evidence beyond the available data.
-- Authentication, multi-user administration, long-term history, or database persistence unless separately approved.
+- Authentication, multi-user administration, hosted/shared databases, and long-term history or retention policies unless separately approved.
 - Treating model-generated explanations as a substitute for computed evidence.
 
 These capabilities may be considered later, after the MVP has passed its acceptance tests and the additional security, privacy, and product requirements have been defined.
@@ -85,18 +96,14 @@ The system must not require a universal set of business columns. Column names, t
 
 The examples above are illustrative only. The system must inspect the actual headers, inferred data types, and available values before selecting an operation. A question can be answered only when the required fields and data are present and suitable.
 
-### Initial Validation Policy
-The initial MVP should use explicit, configurable limits. A practical starting configuration, subject to project requirements, is:
+### Current Validation Policy
 - CSV files only, using UTF-8 or a clearly handled UTF-8 variant.
-- Maximum file size: 10 MB.
-- Minimum 30 data rows.
-- At least 4 usable columns.
-- Maximum 10,000 data rows.
+- Maximum file size: 100 MB in Streamlit; the loader allows up to 100 MiB.
+- Minimum 30 data rows and at least 4 usable columns.
+- No maximum row count is currently enforced.
 - Question length between 1 and 500 characters after trimming.
 
-These are proposed implementation defaults, not universal requirements. They should be adjusted if the expected datasets or deployment environment require different limits.
-
-A usable (meaningful) column must have a non-empty, unique header, at least 80% non-missing values, and at least 2 distinct non-missing values. A file must contain at least 4 such columns. This is the MVP's explicit threshold and should be covered by boundary tests. A file should not be rejected merely because it lacks fields that are common in another business domain.
+A usable (meaningful) column must have a non-empty, unique header, at least 80% non-missing values, and at least 2 distinct non-missing values. A file must contain at least 4 such columns. More than 40% missing cells overall causes rejection; a column with more than 40% missing values produces a warning. Text is inferred as numeric or datetime only when at least 95% of non-missing values parse successfully. A file should not be rejected merely because it lacks fields that are common in another business domain.
 
 ### Data Quality and Type Inference
 - Detect blank or duplicate headers and malformed files.
@@ -165,17 +172,18 @@ All numeric claims must be derived from the deterministic operation result. The 
 
 ## 7. End-to-End Workflow
 
-1. The user uploads a dataset and enters a question.
-2. The application validates the file, headers, row and column limits, data types, and question.
-3. The interface shows a data preview and data-quality summary.
-4. The application prepares bounded context containing the schema, inferred types, and only the relevant examples or metadata.
-5. The language model selects one approved structured action and supplies its arguments.
-6. Python validates the action, column names, operators, values, types, and limits.
-7. If the question is ambiguous, the system asks for clarification and retains the original question.
-8. If the request is unsupported or the action is invalid, the system explains the limitation or safely stops. A single controlled retry may be allowed for an invalid structured action.
-9. The approved operation runs locally against the validated DataFrame.
-10. The application formats the response from the actual result and displays a table and, if appropriate, a chart.
-11. The result remains available for the current session. No cross-session persistence is assumed in the MVP.
+1. The user uploads a CSV in the Streamlit interface.
+2. The loader checks the file size and structure, validates headers and data quality, infers suitable column types, and rejects files that do not meet the current minimum requirements.
+3. The app displays a preview and validation summary, then keeps the parsed DataFrame in Streamlit session memory. The original CSV is not saved in the chat database.
+4. The user asks a natural-language question. A reply to a pending clarification stays linked to that question; a separately phrased question starts an independent request.
+5. The agent validates the question and prepares bounded context from the schema, limited sample values, and relevant recent conversation.
+6. The Groq-backed LLM selects an approved structured tool and supplies arguments. It does not execute calculations or generated code.
+7. Python validates the selected tool and its arguments against the actual DataFrame. Invalid tool calls receive at most one controlled retry.
+8. A clarification, unsupported request, or service error is returned in a user-friendly response. Otherwise, an approved Pandas operation runs locally on the uploaded data.
+9. The app formats the answer from the computed result and displays a table and, for suitable grouped results, a chart.
+10. Conversation messages and available analysis details are saved to the local SQLite database. The user can optionally download a conversation report as an Excel file.
+
+The [interactive end-to-end workflow](PROJECT_WORKFLOW.html) lets readers select each step to see its behavior and related source files.
 
 ## 8. Agent and Safety Specification
 
@@ -221,51 +229,50 @@ Use clear, non-technical language for normal users. Technical details should be 
 
 ## 10. Technology and Architecture
 
-### Proposed Stack
+### Current Stack
 - **Python:** application logic and validation.
 - **Streamlit:** user interface, upload, preview, input, status messages, tables, and charts.
 - **Pandas:** dataset parsing, validation, filtering, grouping, and deterministic calculations.
-- **LLM provider with structured tool calling:** question interpretation and selection of an approved action. Groq or another course-approved compatible provider may be used.
-- **Pytest:** tests for validation, tool arguments, deterministic operations, and agent branching.
-- **Plotly or Streamlit charts (optional):** visualizations after core result handling is stable.
-- **SQLite (optional later):** persistence only if cross-session history is explicitly approved.
+- **Groq through the OpenAI-compatible Python SDK:** question interpretation and selection of an approved structured action.
+- **unittest and Streamlit AppTest:** automated tests for validation, deterministic operations, agent behavior, and key interface flows.
+- **Plotly:** visualizations for suitable grouped results.
+- **SQLite:** local persistence for conversation history and analysis details; uploaded CSV contents are not stored there.
 
 ### Architecture
 
 ```text
-User
+ User
  |
  v
-Streamlit Interface
- |  Upload, preview, question, clarification, results
+ Streamlit Interface
+  |  Upload, preview, question, clarification, results, report export
  v
-Agent Orchestration
- |  LLM selects one constrained structured action
+ Agent Orchestration and Bounded Context
+  |  Question validation; clarification handling; Groq selects one structured action
  v
 Python Validation Layer
  |  Validate tool, columns, types, operators, values, limits
  v
-Pandas Data Layer
- |  Deterministic, read-only operations on the uploaded dataset
+ Local Pandas Data Layer
+  |  Deterministic, read-only operation on the session DataFrame
  v
 Result Formatter
  |  Answer derived from computed results + table/chart data
  v
-Streamlit Interface
+ Streamlit Interface and Local SQLite History
 ```
 
-The interface owns interaction and presentation. The agent interprets intent but does not directly manipulate files or run code. The validation layer enforces the contract, and the data layer performs the calculations.
+The interface owns interaction and presentation. The agent interprets intent but does not directly manipulate files or run code. The validation layer enforces the tool contract, and Pandas performs calculations locally. Conversation history is persisted separately from the uploaded CSV. See the [interactive workflow](PROJECT_WORKFLOW.html) for a step-by-step view.
 
 ## 11. Privacy and Data Handling
 
-- Process uploaded data in memory for the MVP where practical.
-- Do not persist uploaded files or analysis history by default.
-- Do not send the full dataset to the language model. Send only the schema and bounded, relevant context needed for tool selection.
-- Avoid sending personal or commercially sensitive fields unless they are necessary for the requested analysis.
-- Keep provider credentials in environment variables or an appropriate secret-management mechanism.
-- Avoid logging raw dataset rows, credentials, or unnecessarily sensitive question content.
-- Make it clear that data sent to an external LLM provider may be subject to that provider's processing terms; deployment must review provider and organizational requirements before use.
-- Define file cleanup, session behavior, and any later retention policy explicitly.
+- The uploaded CSV is parsed and analyzed in memory; its contents are not written to the conversation database.
+- Conversation messages and available analysis details are persisted locally in `data/instance/chat_history.sqlite3`. This database is not encrypted by the application; users should protect access to the computer and file.
+- The full dataset is not sent to the language model. The Groq request may include the user's question, schema details, a small number of sample values per column, and bounded recent conversation context.
+- Avoid uploading sensitive or regulated data unless provider use is approved for that data.
+- Keep provider credentials in `config/.env` or an appropriate secret-management mechanism, and do not include credentials in logs or reports.
+- Data sent to an external LLM provider may be subject to that provider's processing terms; deployments should review applicable requirements.
+- The dataset must be uploaded again after the Streamlit session ends to continue analysis; the saved chat does not contain the original CSV.
 
 ## 12. Testing and Acceptance Criteria
 
@@ -295,44 +302,38 @@ The MVP is ready only when all required tests pass and the system can:
 - Handle invalid inputs, no matches, unsupported requests, and provider failures safely.
 - Demonstrate that model-generated code is never executed.
 
-## 13. Implementation Plan
+## 13. Implementation Status
 
 ### Phase 1 — Dataset Handling
-- Implement configurable CSV limits and robust parsing.
-- Validate headers, row counts, usable columns, and inferred types.
-- Build synthetic test datasets with different schemas.
-- Display a preview and data-quality summary.
+- CSV upload, parsing, size and structure checks, minimum row and usable-column checks, missing-data validation, and numeric/date type inference are implemented.
+- The interface displays a preview and data-quality summary. Current thresholds are documented in the implementation snapshot and `README.md`.
 
 ### Phase 2 — Deterministic Analysis Tools
-- Implement the approved read-only operations.
-- Validate columns, operators, types, filters, and output limits.
-- Test each operation independently against known results.
+- Approved read-only count, filtering, aggregation, grouping, and ranking tools are implemented.
+- Python validates columns, operators, types, filters, and result limits before execution.
 
 ### Phase 3 — Agent Integration
-- Connect the selected LLM provider using structured tool calling.
-- Implement tool selection, clarification, unsupported requests, and bounded retry behavior.
-- Handle missing configuration and provider failures.
-- Ensure that the model never returns executable code for the application to run.
+- Groq structured tool calling, question interpretation, clarification, unsupported-request handling, and bounded retry behavior are implemented.
+- Configuration and provider failures receive explicit handling; generated code is not executed.
 
 ### Phase 4 — Interface and Results
-- Build the Streamlit upload, preview, question, status, and results flow.
-- Format answers from computed results.
-- Add tables and then optional charts where useful.
-- Explain the selected operation and filters to the user.
+- The Streamlit upload, preview, question, clarification, and result flows are implemented.
+- Results include computed answers and tables; suitable grouped results can include charts.
+- Local chat history and downloadable Excel conversation reports are available.
 
 ### Phase 5 — Verification
-- Run all acceptance and safety tests.
-- Test with several synthetic business datasets and different column names.
-- Review privacy, logging, error messages, and session cleanup.
-- Fix all release-blocking issues before adding enhancements.
+- Automated unit and Streamlit interface tests cover the main validation, analysis, language, error, and conversation flows.
+- Evaluation datasets and a separate evaluation runner are available under `data/evaluation/`.
+- Revisit the acceptance criteria when limits, privacy requirements, or deployment scope change.
 
 ## 14. Future Enhancements
 
-Only after the MVP is stable and its acceptance criteria pass, consider:
+Potential next steps, subject to product and deployment requirements:
 - Additional file formats such as Excel.
+- Reassess file-size and row-count limits as dataset sizes and performance requirements change.
 - Larger datasets and measured performance improvements.
-- Optional exports of results.
-- Persistent analysis history with explicit retention and privacy controls.
+- Additional export formats or per-result exports beyond the implemented Excel conversation report.
+- Hosted or multi-user history with explicit retention and privacy controls.
 - Schema-mapping assistance for complex or unclear columns.
 - More approved analysis operations.
 - Additional visualizations and configurable dashboards.
